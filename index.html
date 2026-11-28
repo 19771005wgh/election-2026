@@ -1,0 +1,2228 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>2026 縣市長開票即時監控系統</title>
+<style>
+  :root {
+    --bg-root: #000000;
+    --bg-panel: #0a0e17;
+    --bg-card: #101622;
+    --bg-card-hover: #151d2c;
+    --bg-sub: #070a10;
+    --border-dim: #1e293b;
+    --border-bright: #334155;
+    --text-main: #f8fafc;
+    --text-sub: #94a3b8;
+    --text-muted: #64748b;
+    --accent-blue: #0ea5e9;
+    --accent-blue-bg: rgba(14, 165, 233, 0.16);
+    --accent-green: #22c55e;
+    --accent-green-bg: rgba(34, 197, 94, 0.16);
+    --accent-red: #ef4444;
+    --accent-amber: #f59e0b;
+
+    /* 政黨色標 */
+    --party-dpp: #22c55e;
+    --party-kmt: #3b82f6;
+    --party-tpp: #22d3ee;
+    --party-ind: #a1a1aa;
+    --party-oth: #c084fc;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    background-color: var(--bg-root);
+    color: var(--text-main);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", "PingFang TC", sans-serif;
+    line-height: 1.45;
+    min-height: 100vh;
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .num {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
+  }
+
+  /* 頂部控制列 */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    background-color: rgba(0, 0, 0, 0.94);
+    border-bottom: 1px solid var(--border-dim);
+    padding: 10px 16px;
+  }
+
+  .topbar-inner {
+    max-width: 1440px;
+    margin: 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .brand-group {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .brand-title {
+    font-size: 1.08rem;
+    font-weight: 800;
+    letter-spacing: 0.03em;
+    color: #ffffff;
+  }
+
+  .status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    border: 1px solid var(--border-bright);
+    background: var(--bg-card);
+  }
+
+  .status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background-color: var(--accent-green);
+  }
+
+  .status-pill.paused .status-dot { background-color: var(--accent-amber); }
+  .status-pill.error .status-dot { background-color: var(--accent-red); }
+  .status-pill.error { border-color: rgba(239, 68, 68, 0.6); color: #fca5a5; }
+
+  .controls-group {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .time-box {
+    font-size: 0.82rem;
+    color: var(--text-sub);
+    background: var(--bg-panel);
+    border: 1px solid var(--border-dim);
+    padding: 5px 10px;
+    border-radius: 6px;
+  }
+
+  .time-box strong {
+    color: #ffffff;
+  }
+
+  .freq-group {
+    display: inline-flex;
+    background: var(--bg-panel);
+    border: 1px solid var(--border-dim);
+    border-radius: 6px;
+    overflow: hidden;
+  }
+
+  .btn {
+    background: var(--bg-card);
+    color: var(--text-main);
+    border: 1px solid var(--border-bright);
+    padding: 5px 11px;
+    border-radius: 6px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.12s, border-color 0.12s, color 0.12s;
+    white-space: nowrap;
+  }
+
+  .btn:hover {
+    background: var(--bg-card-hover);
+    border-color: #475569;
+  }
+
+  .freq-group .btn {
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    color: var(--text-sub);
+    padding: 5px 9px;
+  }
+
+  .freq-group .btn.active {
+    background: var(--accent-blue);
+    color: #000000;
+    font-weight: 800;
+  }
+
+  .btn-pause.paused {
+    background: rgba(245, 158, 11, 0.2);
+    border-color: var(--accent-amber);
+    color: #fcd34d;
+  }
+
+  .btn-source {
+    border-color: var(--accent-blue);
+    color: #38bdf8;
+  }
+
+  /* 主容器 */
+  .container {
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 14px 16px 40px;
+  }
+
+  /* 視角導覽列 */
+  .nav-panel {
+    background: var(--bg-panel);
+    border: 1px solid var(--border-dim);
+    border-radius: 12px;
+    padding: 12px;
+    margin-bottom: 14px;
+  }
+
+  .main-tabs {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+  .main-tab-btn {
+    padding: 8px 16px;
+    border-radius: 8px;
+    font-size: 0.92rem;
+    font-weight: 800;
+    border: 1px solid var(--border-bright);
+    background: var(--bg-card);
+    color: var(--text-sub);
+    cursor: pointer;
+  }
+
+  .main-tab-btn.active {
+    background: #0ea5e9;
+    border-color: #38bdf8;
+    color: #000000;
+  }
+
+  .sub-nav-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border-dim);
+  }
+
+  .sub-nav-label {
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    margin-right: 4px;
+    font-weight: 700;
+  }
+
+  .chip-btn {
+    padding: 5px 11px;
+    border-radius: 7px;
+    font-size: 0.82rem;
+    font-weight: 700;
+    border: 1px solid var(--border-dim);
+    background: var(--bg-card);
+    color: var(--text-sub);
+    cursor: pointer;
+  }
+
+  .chip-btn:hover {
+    border-color: var(--border-bright);
+    color: #ffffff;
+  }
+
+  .chip-btn.active {
+    background: #f8fafc;
+    color: #000000;
+    border-color: #ffffff;
+  }
+
+  .chip-btn.station-active {
+    background: var(--accent-blue-bg);
+    color: #38bdf8;
+    border-color: #0ea5e9;
+  }
+
+  /* 篩選工具條 */
+  .toolbar-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 14px;
+    padding: 10px 12px;
+    background: var(--bg-panel);
+    border: 1px solid var(--border-dim);
+    border-radius: 10px;
+  }
+
+  .toolbar-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .hidden {
+    display: none !important;
+  }
+
+  /* 視角一：9 選區總覽卡片 Grid */
+  .city-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+    gap: 12px;
+  }
+
+  .city-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border-dim);
+    border-radius: 12px;
+    padding: 14px;
+    cursor: pointer;
+    transition: border-color 0.15s, background-color 0.15s;
+  }
+
+  .city-card:hover {
+    border-color: #475569;
+    background: var(--bg-card-hover);
+  }
+
+  .card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+  .card-city-title {
+    font-size: 1.08rem;
+    font-weight: 800;
+    color: #ffffff;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .card-total-tag {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-sub);
+    background: var(--bg-sub);
+    border: 1px solid var(--border-dim);
+    padding: 2px 7px;
+    border-radius: 5px;
+  }
+
+  .card-margin-badge {
+    font-size: 0.78rem;
+    font-weight: 800;
+    padding: 3px 8px;
+    border-radius: 6px;
+    background: var(--accent-green-bg);
+    color: #4ade80;
+    border: 1px solid rgba(34, 197, 94, 0.35);
+  }
+
+  /* 純 CSS 多段比例條 */
+  .stacked-bar {
+    width: 100%;
+    height: 10px;
+    background: #1e293b;
+    border-radius: 999px;
+    overflow: hidden;
+    display: flex;
+    margin-bottom: 12px;
+    border: 1px solid #0f172a;
+  }
+
+  .bar-seg {
+    height: 100%;
+    transition: width 0.35s ease;
+  }
+
+  .cand-list {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+
+  .cand-row {
+    display: grid;
+    grid-template-columns: 24px 1fr auto auto;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px;
+    border-radius: 7px;
+    background: var(--bg-sub);
+    border: 1px solid rgba(30, 41, 59, 0.7);
+  }
+
+  .cand-row.rank-1 {
+    border-color: rgba(248, 250, 252, 0.25);
+    background: rgba(255, 255, 255, 0.04);
+  }
+
+  .cand-row.hidden-rank {
+    display: none;
+  }
+
+  .rank-num {
+    font-size: 0.76rem;
+    font-weight: 800;
+    text-align: center;
+    color: var(--text-sub);
+    background: #1e293b;
+    border-radius: 4px;
+    padding: 1px 0;
+  }
+
+  .cand-row.rank-1 .rank-num {
+    background: #f8fafc;
+    color: #000000;
+  }
+
+  .cand-info {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .party-bar {
+    width: 4px;
+    height: 16px;
+    border-radius: 2px;
+    flex-shrink: 0;
+  }
+
+  .cand-name {
+    font-weight: 700;
+    font-size: 0.92rem;
+    color: #ffffff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .cand-party {
+    font-size: 0.74rem;
+    color: var(--text-sub);
+    flex-shrink: 0;
+  }
+
+  .cand-votes {
+    font-weight: 800;
+    font-size: 0.94rem;
+    color: #ffffff;
+    text-align: right;
+  }
+
+  .cand-meta {
+    text-align: right;
+    min-width: 76px;
+  }
+
+  .cand-pct {
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--text-main);
+    display: block;
+  }
+
+  .cand-diff {
+    font-size: 0.72rem;
+    color: var(--text-sub);
+    display: block;
+  }
+
+  .cand-diff.lead {
+    color: #4ade80;
+    font-weight: 700;
+  }
+
+  /* 單一縣市深度戰況頁 */
+  .detail-panel {
+    background: var(--bg-panel);
+    border: 1px solid var(--border-dim);
+    border-radius: 14px;
+    padding: 16px;
+  }
+
+  .detail-top-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  .detail-title {
+    font-size: 1.3rem;
+    font-weight: 900;
+    color: #ffffff;
+  }
+
+  .consensus-pill {
+    display: inline-block;
+    padding: 5px 14px;
+    border-radius: 999px;
+    font-size: 0.86rem;
+    font-weight: 800;
+    background: var(--accent-green-bg);
+    color: #4ade80;
+    border: 1px solid rgba(34, 197, 94, 0.45);
+    margin-bottom: 14px;
+  }
+
+  .consensus-pill.split {
+    background: rgba(245, 158, 11, 0.16);
+    color: #fcd34d;
+    border-color: rgba(245, 158, 11, 0.45);
+  }
+
+  .duel-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+
+  .duel-box {
+    background: var(--bg-card);
+    border: 1px solid var(--border-bright);
+    border-radius: 12px;
+    padding: 14px 16px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .duel-box.with-stripe {
+    padding-left: 20px;
+  }
+
+  .duel-stripe {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 6px;
+  }
+
+  .duel-label {
+    font-size: 0.78rem;
+    color: var(--text-sub);
+    margin-bottom: 4px;
+    font-weight: 600;
+  }
+
+  .duel-cand {
+    font-size: 1.12rem;
+    font-weight: 800;
+    color: #ffffff;
+    margin-bottom: 6px;
+  }
+
+  .duel-votes {
+    font-size: 1.75rem;
+    font-weight: 900;
+    color: #ffffff;
+    letter-spacing: 0.02em;
+  }
+
+  .duel-sub {
+    font-size: 0.84rem;
+    color: var(--text-sub);
+    margin-top: 2px;
+  }
+
+  .duel-gap-box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    background: var(--bg-sub);
+  }
+
+  .gap-number {
+    font-size: 1.7rem;
+    font-weight: 900;
+    color: #4ade80;
+    margin: 2px 0;
+  }
+
+  .gap-pct {
+    font-size: 0.92rem;
+    font-weight: 700;
+    color: var(--text-main);
+  }
+
+  /* 7 家新聞台對照矩陣表 */
+  .matrix-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--border-dim);
+    border-radius: 10px;
+    background: var(--bg-sub);
+  }
+
+  .matrix-table {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 680px;
+  }
+
+  .matrix-table th,
+  .matrix-table td {
+    padding: 10px 12px;
+    text-align: right;
+    border-bottom: 1px solid var(--border-dim);
+    font-size: 0.9rem;
+  }
+
+  .matrix-table th:first-child,
+  .matrix-table td:first-child {
+    text-align: left;
+    position: sticky;
+    left: 0;
+    background: #0d131f;
+    z-index: 2;
+    font-weight: 800;
+    border-right: 1px solid var(--border-dim);
+  }
+
+  .matrix-table thead th {
+    background: #111827;
+    color: #ffffff;
+    font-weight: 800;
+    vertical-align: bottom;
+  }
+
+  .th-party-tag {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+    margin-right: 5px;
+  }
+
+  .th-sub {
+    display: block;
+    font-size: 0.74rem;
+    color: var(--text-sub);
+    font-weight: 600;
+  }
+
+  .matrix-table tr.avg-row td {
+    background: rgba(14, 165, 233, 0.08);
+    font-weight: 800;
+    border-bottom: 2px solid var(--border-bright);
+  }
+
+  .matrix-table tr.avg-row td:first-child {
+    background: #0f2133;
+    color: #38bdf8;
+  }
+
+  .cell-leader {
+    color: #4ade80;
+    font-weight: 800;
+    background: rgba(34, 197, 94, 0.07);
+  }
+
+  .cell-margin {
+    color: #38bdf8;
+    font-weight: 700;
+    font-size: 0.84rem;
+  }
+
+  /* 視角二：按新聞台看全台 */
+  .station-summary-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  .party-stat-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border-dim);
+    border-radius: 10px;
+    padding: 12px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .party-stat-name {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 800;
+    font-size: 0.92rem;
+  }
+
+  .party-stat-count {
+    font-size: 1.45rem;
+    font-weight: 900;
+  }
+
+  .station-city-table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--border-dim);
+    border-radius: 10px;
+    background: var(--bg-card);
+  }
+
+  .station-table {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 720px;
+  }
+
+  .station-table th,
+  .station-table td {
+    padding: 11px 12px;
+    border-bottom: 1px solid var(--border-dim);
+    text-align: left;
+    font-size: 0.9rem;
+  }
+
+  .station-table th {
+    background: #111827;
+    color: var(--text-sub);
+    font-size: 0.8rem;
+    font-weight: 700;
+  }
+
+  .station-table tbody tr {
+    cursor: pointer;
+  }
+
+  .station-table tbody tr:hover {
+    background: var(--bg-card-hover);
+  }
+
+  .mini-bar {
+    width: 130px;
+    height: 8px;
+    background: #1e293b;
+    border-radius: 999px;
+    overflow: hidden;
+    display: flex;
+  }
+
+  /* 資料源設定 Modal */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.86);
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+
+  .modal-box {
+    background: #0b0f19;
+    border: 1px solid var(--border-bright);
+    border-radius: 14px;
+    width: 100%;
+    max-width: 720px;
+    max-height: 90vh;
+    overflow-y: auto;
+    padding: 18px;
+  }
+
+  .modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border-dim);
+    margin-bottom: 14px;
+  }
+
+  .modal-title {
+    font-size: 1.1rem;
+    font-weight: 800;
+  }
+
+  .mode-tabs {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+  }
+
+  .mode-tab {
+    padding: 7px 13px;
+    border-radius: 8px;
+    font-size: 0.85rem;
+    font-weight: 700;
+    background: var(--bg-card);
+    color: var(--text-sub);
+    border: 1px solid var(--border-dim);
+    cursor: pointer;
+  }
+
+  .mode-tab.active {
+    background: var(--accent-blue);
+    color: #000000;
+    border-color: #38bdf8;
+  }
+
+  .mode-pane {
+    background: var(--bg-sub);
+    border: 1px solid var(--border-dim);
+    border-radius: 10px;
+    padding: 14px;
+  }
+
+  .input-field,
+  .textarea-field {
+    width: 100%;
+    background: #000000;
+    color: #ffffff;
+    border: 1px solid var(--border-bright);
+    border-radius: 8px;
+    padding: 9px 11px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.84rem;
+    margin-top: 6px;
+    margin-bottom: 10px;
+  }
+
+  .textarea-field {
+    min-height: 180px;
+    resize: vertical;
+  }
+
+  .code-sample {
+    background: #000000;
+    border: 1px solid var(--border-dim);
+    border-radius: 8px;
+    padding: 10px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.78rem;
+    color: #cbd5e1;
+    overflow-x: auto;
+    white-space: pre;
+    margin-top: 8px;
+  }
+
+  .feedback-msg {
+    font-size: 0.82rem;
+    margin-top: 8px;
+    color: #4ade80;
+    font-weight: 600;
+  }
+
+  .feedback-msg.err {
+    color: #f87171;
+  }
+
+  @media (max-width: 640px) {
+    .city-grid {
+      grid-template-columns: 1fr;
+    }
+    .duel-votes, .gap-number {
+      font-size: 1.45rem;
+    }
+  }
+</style>
+</head>
+<body>
+
+  <!-- 頂部控制列 -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand-group">
+        <span class="brand-title">2026 縣市長開票即時監控</span>
+        <span id="statusPill" class="status-pill">
+          <span class="status-dot"></span>
+          <span id="statusText">模擬器運作中</span>
+        </span>
+      </div>
+
+      <div class="controls-group">
+        <div class="time-box">
+          最後更新 <strong id="lastUpdatedEl" class="num">--:--:--</strong>
+          <span style="margin:0 4px;color:#475569;">|</span>
+          倒數 <strong id="countdownEl" class="num">5s</strong>
+        </div>
+
+        <div class="freq-group" id="freqGroup" role="group" aria-label="更新頻率">
+          <button type="button" class="btn" data-sec="3">3秒</button>
+          <button type="button" class="btn active" data-sec="5">5秒</button>
+          <button type="button" class="btn" data-sec="10">10秒</button>
+          <button type="button" class="btn" data-sec="30">30秒</button>
+        </div>
+
+        <button type="button" id="btnPause" class="btn btn-pause">暫停</button>
+        <button type="button" id="btnOpenSource" class="btn btn-source">資料源設定</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- 主視角與快速導覽 -->
+    <section class="nav-panel">
+      <div class="main-tabs">
+        <button type="button" id="tabViewCity" class="main-tab-btn active">按縣市看誰贏</button>
+        <button type="button" id="tabViewStation" class="main-tab-btn">按新聞台看全台</button>
+      </div>
+
+      <!-- 視角一的選區切換列 -->
+      <div id="citySubNav" class="sub-nav-row">
+        <span class="sub-nav-label">選區切換</span>
+        <button type="button" class="chip-btn active" data-city="all">全部縣市總覽</button>
+      </div>
+
+      <!-- 視角二的新聞台切換列 -->
+      <div id="stationSubNav" class="sub-nav-row hidden">
+        <span class="sub-nav-label">新聞台切換</span>
+      </div>
+    </section>
+
+    <!-- 視角一：全部縣市總覽 -->
+    <section id="viewCityOverview">
+      <div class="toolbar-row">
+        <div class="toolbar-group">
+          <span class="sub-nav-label">顯示人數</span>
+          <button type="button" id="btnTop2" class="chip-btn">只看前 2 名</button>
+          <button type="button" id="btnAllCand" class="chip-btn active">全部參選人</button>
+        </div>
+        <div class="toolbar-group" id="baseStationGroup">
+          <span class="sub-nav-label">基準新聞台</span>
+          <button type="button" class="chip-btn station-active" data-base="AVG">各台平均</button>
+        </div>
+      </div>
+
+      <div id="overviewGrid" class="city-grid"></div>
+    </section>
+
+    <!-- 視角一：單一縣市即時開票戰況 -->
+    <section id="viewCityDetail" class="detail-panel hidden">
+      <div class="detail-top-bar">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <h2 id="detailCityTitle" class="detail-title">台北市 即時開票戰況</h2>
+          <button type="button" id="btnBackOverview" class="btn">← 返回 9 縣市總覽</button>
+        </div>
+        <div class="toolbar-group" id="detailBaseGroup">
+          <span class="sub-nav-label">對決基準</span>
+        </div>
+      </div>
+
+      <div id="detailConsensus" class="consensus-pill">7/7 台均顯示 領先</div>
+
+      <div class="duel-grid">
+        <div class="duel-box with-stripe">
+          <div id="r1Stripe" class="duel-stripe"></div>
+          <div id="r1Label" class="duel-label">目前第 1 名 (各台平均)</div>
+          <div id="r1Name" class="duel-cand">-</div>
+          <div id="r1Votes" class="duel-votes num">0</div>
+          <div id="r1Pct" class="duel-sub num">得票率 0.0%</div>
+        </div>
+
+        <div class="duel-box duel-gap-box">
+          <div class="duel-label">領先差距</div>
+          <div id="gapVotes" class="gap-number num">+0 票</div>
+          <div id="gapPct" class="gap-pct num">+0.0%</div>
+        </div>
+
+        <div class="duel-box with-stripe">
+          <div id="r2Stripe" class="duel-stripe"></div>
+          <div id="r2Label" class="duel-label">目前第 2 名 (各台平均)</div>
+          <div id="r2Name" class="duel-cand">-</div>
+          <div id="r2Votes" class="duel-votes num">0</div>
+          <div id="r2Pct" class="duel-sub num">得票率 0.0%</div>
+        </div>
+      </div>
+
+      <div style="font-size:0.86rem;font-weight:800;color:#cbd5e1;margin-bottom:8px;">
+        7 家新聞台 × 各參選人即時票數對照矩陣（由平均得票高至低排列）
+      </div>
+      <div class="matrix-wrap">
+        <table class="matrix-table">
+          <thead>
+            <tr id="matrixHeadRow">
+              <th>新聞台來源</th>
+              <th id="mHead0"></th>
+              <th id="mHead1"></th>
+              <th id="mHead2"></th>
+              <th id="mHead3"></th>
+              <th id="mHead4"></th>
+              <th id="mHead5"></th>
+              <th>該台第1 vs 第2差距</th>
+            </tr>
+          </thead>
+          <tbody id="matrixBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 視角二：按新聞台看全台 -->
+    <section id="viewStationAll" class="hidden">
+      <div class="toolbar-row">
+        <div>
+          <strong id="stationHeadline" style="font-size:1rem;color:#ffffff;">TVBS — 全台 9 大選區領先陣營統計</strong>
+          <span style="font-size:0.8rem;color:var(--text-sub);margin-left:8px;">（點擊任一縣市列可查看 7 台對照矩陣）</span>
+        </div>
+      </div>
+
+      <div class="station-summary-grid">
+        <div class="party-stat-card">
+          <span class="party-stat-name"><span class="party-bar" style="background:var(--party-dpp)"></span>民進黨領先</span>
+          <span id="statCountDPP" class="party-stat-count num" style="color:var(--party-dpp)">0 區</span>
+        </div>
+        <div class="party-stat-card">
+          <span class="party-stat-name"><span class="party-bar" style="background:var(--party-kmt)"></span>國民黨領先</span>
+          <span id="statCountKMT" class="party-stat-count num" style="color:var(--party-kmt)">0 區</span>
+        </div>
+        <div class="party-stat-card">
+          <span class="party-stat-name"><span class="party-bar" style="background:var(--party-tpp)"></span>民眾黨領先</span>
+          <span id="statCountTPP" class="party-stat-count num" style="color:var(--party-tpp)">0 區</span>
+        </div>
+        <div class="party-stat-card">
+          <span class="party-stat-name"><span class="party-bar" style="background:var(--party-ind)"></span>無黨籍 / 其他</span>
+          <span id="statCountIND" class="party-stat-count num" style="color:var(--party-ind)">0 區</span>
+        </div>
+      </div>
+
+      <div id="stationPartyBar" class="stacked-bar" style="height:12px;margin-bottom:14px;">
+        <div id="sBarDPP" class="bar-seg" style="background:var(--party-dpp);width:25%"></div>
+        <div id="sBarKMT" class="bar-seg" style="background:var(--party-kmt);width:25%"></div>
+        <div id="sBarTPP" class="bar-seg" style="background:var(--party-tpp);width:25%"></div>
+        <div id="sBarIND" class="bar-seg" style="background:var(--party-ind);width:25%"></div>
+      </div>
+
+      <div class="station-city-table-wrap">
+        <table class="station-table">
+          <thead>
+            <tr>
+              <th>選區</th>
+              <th>目前第 1 名</th>
+              <th>第 1 名票數 / 得票率</th>
+              <th>目前第 2 名</th>
+              <th>第 2 名票數 / 得票率</th>
+              <th>領先差距</th>
+              <th>得票比例條</th>
+            </tr>
+          </thead>
+          <tbody id="stationTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- 資料源設定 Modal -->
+  <div id="sourceModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 id="modalTitle" class="modal-title">資料源設定（OCR / API / 模擬器）</h3>
+        <button type="button" id="btnCloseModal" class="btn">關閉 ✕</button>
+      </div>
+
+      <div class="mode-tabs">
+        <button type="button" class="mode-tab active" data-mode="simulator">1. 內建開票模擬器（預設）</button>
+        <button type="button" class="mode-tab" data-mode="api">2. 自訂後端 JSON API</button>
+        <button type="button" class="mode-tab" data-mode="manual">3. 手動貼上 JSON</button>
+      </div>
+
+      <!-- 模式 1：模擬器 -->
+      <div id="paneSimulator" class="mode-pane">
+        <p style="font-size:0.88rem;color:#cbd5e1;margin-bottom:12px;">
+          模擬 7 家新聞台（TVBS、三立、民視、東森、中視、台視、中選會）不同步報票節奏與拉鋸波動。
+        </p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" id="btnUseSimulator" class="btn" style="border-color:var(--accent-green);color:#4ade80;">啟用模擬器模式</button>
+          <button type="button" id="btnResetZero" class="btn" style="border-color:var(--accent-amber);color:#fcd34d;">歸零重新開票</button>
+          <button type="button" id="btnBoostVotes" class="btn">模擬快轉 (+3萬票)</button>
+        </div>
+        <div id="simFeedback" class="feedback-msg"></div>
+      </div>
+
+      <!-- 模式 2：自訂 JSON API -->
+      <div id="paneApi" class="mode-pane hidden">
+        <label for="apiUrlInput" style="font-size:0.84rem;font-weight:700;color:#e2e8f0;">
+          後端 JSON API 網址（例如本地 YouTube OCR 服務 http://127.0.0.1:8000/votes.json）
+        </label>
+        <input type="text" id="apiUrlInput" class="input-field" placeholder="http://127.0.0.1:8000/api/votes.json">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+          <button type="button" id="btnSaveApi" class="btn" style="background:var(--accent-blue);color:#000;border-color:#38bdf8;">套用 API 並立即抓取</button>
+          <button type="button" id="btnCopySchema" class="btn">一鍵複製標準 JSON 格式範例</button>
+        </div>
+        <div id="apiFeedback" class="feedback-msg"></div>
+        <div style="font-size:0.8rem;color:var(--text-sub);margin-top:10px;">
+          標準 JSON 格式範例（鍵名為「新聞台名稱」→「選區代碼或中文縣市名」→「候選人號次」：得票數）：
+        </div>
+        <pre id="jsonSchemaSample" class="code-sample"></pre>
+      </div>
+
+      <!-- 模式 3：手動貼上 JSON -->
+      <div id="paneManual" class="mode-pane hidden">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+          <label for="manualJsonInput" style="font-size:0.84rem;font-weight:700;color:#e2e8f0;">
+            貼上 JSON 數據即時渲染畫面
+          </label>
+          <button type="button" id="btnExportCurrentJson" class="btn">載入目前畫面數據至文字框</button>
+        </div>
+        <textarea id="manualJsonInput" class="textarea-field" placeholder='{"stations":{"TVBS":{"taipei":{"5":385000,"3":340000},"chiayi":{"4":13456,"3":11841}}}}'></textarea>
+        <button type="button" id="btnApplyManualJson" class="btn" style="background:var(--accent-green);color:#000;border-color:#4ade80;">立即套用渲染</button>
+        <div id="manualFeedback" class="feedback-msg"></div>
+      </div>
+    </div>
+  </div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ==================== 1. 內建 2026 台灣 9 大選區與 7 新聞台基礎定義 ==================== */
+  const STATIONS = ["TVBS", "三立", "民視", "東森", "中視", "台視", "中選會"];
+
+  const PARTY_COLORS = {
+    "民進黨": "#22c55e",
+    "國民黨": "#3b82f6",
+    "民眾黨": "#22d3ee",
+    "無黨籍": "#a1a1aa",
+    "其他": "#c084fc"
+  };
+
+  function getPartyColor(party) {
+    return PARTY_COLORS[party] || PARTY_COLORS["其他"];
+  }
+
+  function getPartyBucket(party) {
+    if (party === "民進黨") return "DPP";
+    if (party === "國民黨") return "KMT";
+    if (party === "民眾黨") return "TPP";
+    return "IND";
+  }
+
+  // 2026 九合一縣市長候選人名冊（含號次、姓名、政黨）
+  const CITIES = [
+    {
+      id: "taipei",
+      name: "台北市",
+      baseScale: 380000,
+      candidates: [
+        { no: 1, name: "郭璽", party: "其他", weight: 0.012 },
+        { no: 2, name: "林志成", party: "無黨籍", weight: 0.005 },
+        { no: 3, name: "沈伯洋", party: "民進黨", weight: 0.452 },
+        { no: 4, name: "蕭文乾", party: "其他", weight: 0.004 },
+        { no: 5, name: "蔣萬安", party: "國民黨", weight: 0.523 },
+        { no: 6, name: "唐新民", party: "其他", weight: 0.004 }
+      ]
+    },
+    {
+      id: "newtaipei",
+      name: "新北市",
+      baseScale: 450000,
+      candidates: [
+        { no: 1, name: "蘇巧慧", party: "民進黨", weight: 0.468 },
+        { no: 2, name: "蘇輝湟", party: "無黨籍", weight: 0.014 },
+        { no: 3, name: "李四川", party: "國民黨", weight: 0.518 }
+      ]
+    },
+    {
+      id: "taoyuan",
+      name: "桃園市",
+      baseScale: 260000,
+      candidates: [
+        { no: 1, name: "黃世杰", party: "民進黨", weight: 0.442 },
+        { no: 2, name: "張善政", party: "國民黨", weight: 0.558 }
+      ]
+    },
+    {
+      id: "taichung",
+      name: "台中市",
+      baseScale: 370000,
+      candidates: [
+        { no: 1, name: "何欣純", party: "民進黨", weight: 0.506 },
+        { no: 2, name: "洪麗華", party: "其他", weight: 0.014 },
+        { no: 3, name: "江啟臣", party: "國民黨", weight: 0.480 }
+      ]
+    },
+    {
+      id: "tainan",
+      name: "台南市",
+      baseScale: 230000,
+      candidates: [
+        { no: 1, name: "葉人文", party: "無黨籍", weight: 0.012 },
+        { no: 2, name: "謝龍介", party: "國民黨", weight: 0.445 },
+        { no: 3, name: "陳亭妃", party: "民進黨", weight: 0.536 },
+        { no: 4, name: "蕭燐洪", party: "其他", weight: 0.007 }
+      ]
+    },
+    {
+      id: "kaohsiung",
+      name: "高雄市",
+      baseScale: 360000,
+      candidates: [
+        { no: 1, name: "張靜", party: "其他", weight: 0.008 },
+        { no: 2, name: "王肇民", party: "無黨籍", weight: 0.007 },
+        { no: 3, name: "柯志恩", party: "國民黨", weight: 0.465 },
+        { no: 4, name: "洪方隆", party: "無黨籍", weight: 0.006 },
+        { no: 5, name: "賴瑞隆", party: "民進黨", weight: 0.514 }
+      ]
+    },
+    {
+      id: "hsinchu",
+      name: "新竹市",
+      baseScale: 85000,
+      candidates: [
+        { no: 1, name: "高虹安", party: "無黨籍", weight: 0.576 },
+        { no: 2, name: "何志勇", party: "無黨籍", weight: 0.029 },
+        { no: 3, name: "莊競程", party: "民進黨", weight: 0.395 }
+      ]
+    },
+    {
+      id: "keelung",
+      name: "基隆市",
+      baseScale: 72000,
+      candidates: [
+        { no: 1, name: "童子瑋", party: "民進黨", weight: 0.471 },
+        { no: 2, name: "魏造文", party: "無黨籍", weight: 0.018 },
+        { no: 3, name: "謝國樑", party: "國民黨", weight: 0.511 }
+      ]
+    },
+    {
+      id: "chiayi",
+      name: "嘉義市",
+      baseScale: 26000,
+      candidates: [
+        { no: 1, name: "王義成", party: "無黨籍", weight: 0.002 },
+        { no: 2, name: "陳愷璜", party: "無黨籍", weight: 0.004 },
+        { no: 3, name: "張啓楷", party: "民眾黨", weight: 0.461 },
+        { no: 4, name: "王美惠", party: "民進黨", weight: 0.525 },
+        { no: 5, name: "黃宏成台灣阿成世界偉人財神總統", party: "無黨籍", weight: 0.008 }
+      ]
+    }
+  ];
+
+  const CITY_MAP = {};
+  const CITY_NAME_TO_ID = {};
+  CITIES.forEach(c => {
+    CITY_MAP[c.id] = c;
+    CITY_NAME_TO_ID[c.id] = c.id;
+    CITY_NAME_TO_ID[c.name] = c.id;
+  });
+
+  // 各新聞台報票速度權重（模擬不同步跳票）
+  const STATION_PACE = {
+    "TVBS": 1.08,
+    "三立": 1.06,
+    "民視": 1.04,
+    "東森": 1.01,
+    "中視": 0.97,
+    "台視": 0.95,
+    "中選會": 0.86
+  };
+
+  /* ==================== 2. 全域狀態（單一事實來源） ==================== */
+  const STATE = {
+    mode: "simulator",         // "simulator" | "api" | "manual"
+    apiUrl: "",
+    intervalSec: 5,
+    countdownSec: 5,
+    isPaused: false,
+    isFetching: false,
+    mainView: "city",          // "city" | "station"
+    selectedCity: "all",       // "all" 或 city.id
+    top2Only: false,
+    overviewBase: "AVG",       // "AVG" 或 STATIONS 之一
+    detailBase: "AVG",         // "AVG" 或 STATIONS 之一
+    activeStation: "TVBS",     // 視角二選中的新聞台
+    votes: {}                  // votes[station][cityId][candNo] = int
+  };
+
+  function initVotesStore(zeroOut) {
+    STATIONS.forEach(st => {
+      if (!STATE.votes[st]) STATE.votes[st] = {};
+      const pace = STATION_PACE[st] || 1.0;
+      CITIES.forEach(city => {
+        if (!STATE.votes[st][city.id]) STATE.votes[st][city.id] = {};
+        city.candidates.forEach(cand => {
+          if (zeroOut) {
+            STATE.votes[st][city.id][cand.no] = 0;
+          } else {
+            const jitter = 0.97 + Math.random() * 0.06;
+            STATE.votes[st][city.id][cand.no] = Math.round(city.baseScale * cand.weight * pace * jitter);
+          }
+        });
+      });
+    });
+  }
+
+  /* ==================== 3. 工具函式 ==================== */
+  function fmtInt(n) {
+    return Math.round(n).toLocaleString("en-US");
+  }
+
+  function nowTimeStr() {
+    const d = new Date();
+    const pad = v => String(v).padStart(2, "0");
+    return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  }
+
+  function setStatus(type, text) {
+    const pill = document.getElementById("statusPill");
+    const label = document.getElementById("statusText");
+    pill.className = "status-pill" + (type === "paused" ? " paused" : type === "error" ? " error" : "");
+    label.textContent = text;
+  }
+
+  // 取得某縣市在指定基準（"AVG" 或單一新聞台）下、依得票數「由高至低自動排序」的候選人陣列
+  function getSortedCandidates(cityId, baseSource) {
+    const city = CITY_MAP[cityId];
+    const list = city.candidates.map(cand => {
+      let v = 0;
+      if (baseSource === "AVG") {
+        let sum = 0;
+        for (let i = 0; i < STATIONS.length; i++) {
+          sum += (STATE.votes[STATIONS[i]][cityId][cand.no] || 0);
+        }
+        v = Math.round(sum / STATIONS.length);
+      } else {
+        v = STATE.votes[baseSource][cityId][cand.no] || 0;
+      }
+      return {
+        no: cand.no,
+        name: cand.name,
+        party: cand.party,
+        color: getPartyColor(cand.party),
+        votes: v
+      };
+    });
+
+    // 一律依即時得票數由高至低排序（同票時依號次小者在前）
+    list.sort((a, b) => (b.votes - a.votes) || (a.no - b.no));
+
+    const total = list.reduce((acc, item) => acc + item.votes, 0);
+    list.forEach(item => {
+      item.pct = total > 0 ? (item.votes / total) * 100 : 0;
+    });
+    return { list, total };
+  }
+
+  /* ==================== 4. 固定 DOM 節點快取（只修改 textContent / style，不重繪整頁） ==================== */
+  const DOM_CACHE = {
+    overviewCards: {},   // cityId -> { totalEl, marginEl, segEls[], rowEls[] }
+    matrixRows: [],      // [{ station, trEl, nameEl, cellEls[], marginEl }]
+    stationRows: {}      // cityId -> { trEl, c1El, v1El, c2El, v2El, gapEl, bar1El, bar2El, barOthEl }
+  };
+
+  function buildStaticDOM() {
+    // A. 建立選區快速切換按鈕 & 基準新聞台按鈕
+    const citySubNav = document.getElementById("citySubNav");
+    CITIES.forEach(city => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "chip-btn";
+      btn.dataset.city = city.id;
+      btn.textContent = city.name;
+      citySubNav.appendChild(btn);
+    });
+
+    const stationSubNav = document.getElementById("stationSubNav");
+    const baseStationGroup = document.getElementById("baseStationGroup");
+    const detailBaseGroup = document.getElementById("detailBaseGroup");
+
+    // 單一縣市詳情基準「各台平均」按鈕
+    const detailAvgBtn = document.createElement("button");
+    detailAvgBtn.type = "button";
+    detailAvgBtn.className = "chip-btn station-active";
+    detailAvgBtn.dataset.detailBase = "AVG";
+    detailAvgBtn.textContent = "各台平均";
+    detailBaseGroup.appendChild(detailAvgBtn);
+
+    STATIONS.forEach((st, idx) => {
+      // 視角二新聞台按鈕
+      const sBtn = document.createElement("button");
+      sBtn.type = "button";
+      sBtn.className = "chip-btn" + (idx === 0 ? " active" : "");
+      sBtn.dataset.station = st;
+      sBtn.textContent = st;
+      stationSubNav.appendChild(sBtn);
+
+      // 總覽基準新聞台按鈕
+      const bBtn = document.createElement("button");
+      bBtn.type = "button";
+      bBtn.className = "chip-btn";
+      bBtn.dataset.base = st;
+      bBtn.textContent = st;
+      baseStationGroup.appendChild(bBtn);
+
+      // 單一縣市對決基準按鈕
+      const dBtn = document.createElement("button");
+      dBtn.type = "button";
+      dBtn.className = "chip-btn";
+      dBtn.dataset.detailBase = st;
+      dBtn.textContent = st;
+      detailBaseGroup.appendChild(dBtn);
+    });
+
+    // B. 建立 9 縣市總覽固定 DOM 卡片
+    const overviewGrid = document.getElementById("overviewGrid");
+    CITIES.forEach(city => {
+      const card = document.createElement("article");
+      card.className = "city-card";
+      card.dataset.openCity = city.id;
+
+      const header = document.createElement("div");
+      header.className = "card-header";
+
+      const titleWrap = document.createElement("div");
+      titleWrap.className = "card-city-title";
+      const cityNameSpan = document.createElement("span");
+      cityNameSpan.textContent = city.name;
+      const totalTag = document.createElement("span");
+      totalTag.className = "card-total-tag num";
+      totalTag.textContent = "總票數 0";
+      titleWrap.appendChild(cityNameSpan);
+      titleWrap.appendChild(totalTag);
+
+      const marginBadge = document.createElement("span");
+      marginBadge.className = "card-margin-badge num";
+      marginBadge.textContent = "等待開票";
+
+      header.appendChild(titleWrap);
+      header.appendChild(marginBadge);
+      card.appendChild(header);
+
+      // 純 CSS 多段比例條
+      const bar = document.createElement("div");
+      bar.className = "stacked-bar";
+      const segEls = [];
+      city.candidates.forEach(() => {
+        const seg = document.createElement("div");
+        seg.className = "bar-seg";
+        seg.style.width = "0%";
+        bar.appendChild(seg);
+        segEls.push(seg);
+      });
+      card.appendChild(bar);
+
+      // 候選人固定列槽位
+      const listWrap = document.createElement("div");
+      listWrap.className = "cand-list";
+      const rowEls = [];
+      city.candidates.forEach((_, idx) => {
+        const row = document.createElement("div");
+        row.className = "cand-row" + (idx === 0 ? " rank-1" : "");
+
+        const rankEl = document.createElement("span");
+        rankEl.className = "rank-num num";
+        rankEl.textContent = String(idx + 1);
+
+        const infoEl = document.createElement("div");
+        infoEl.className = "cand-info";
+        const stripeEl = document.createElement("span");
+        stripeEl.className = "party-bar";
+        const nameEl = document.createElement("span");
+        nameEl.className = "cand-name";
+        const partyEl = document.createElement("span");
+        partyEl.className = "cand-party";
+        infoEl.appendChild(stripeEl);
+        infoEl.appendChild(nameEl);
+        infoEl.appendChild(partyEl);
+
+        const votesEl = document.createElement("div");
+        votesEl.className = "cand-votes num";
+        votesEl.textContent = "0";
+
+        const metaEl = document.createElement("div");
+        metaEl.className = "cand-meta num";
+        const pctEl = document.createElement("span");
+        pctEl.className = "cand-pct";
+        pctEl.textContent = "0.0%";
+        const diffEl = document.createElement("span");
+        diffEl.className = "cand-diff";
+        diffEl.textContent = "-";
+        metaEl.appendChild(pctEl);
+        metaEl.appendChild(diffEl);
+
+        row.appendChild(rankEl);
+        row.appendChild(infoEl);
+        row.appendChild(votesEl);
+        row.appendChild(metaEl);
+        listWrap.appendChild(row);
+
+        rowEls.push({ row, stripeEl, nameEl, partyEl, votesEl, pctEl, diffEl });
+      });
+
+      card.appendChild(listWrap);
+      overviewGrid.appendChild(card);
+
+      DOM_CACHE.overviewCards[city.id] = {
+        totalEl: totalTag,
+        marginEl: marginBadge,
+        segEls,
+        rowEls
+      };
+    });
+
+    // C. 建立單一縣市「7 家新聞台 × 各參選人」固定矩陣表列（1 列平均 + 7 列新聞台，最多 6 候選人欄位）
+    const matrixBody = document.getElementById("matrixBody");
+    const matrixSources = ["AVG", ...STATIONS];
+    matrixSources.forEach(src => {
+      const tr = document.createElement("tr");
+      if (src === "AVG") tr.className = "avg-row";
+
+      const tdName = document.createElement("td");
+      tdName.textContent = src === "AVG" ? "各台平均" : src;
+      tr.appendChild(tdName);
+
+      const cellEls = [];
+      for (let i = 0; i < 6; i++) {
+        const td = document.createElement("td");
+        td.className = "num";
+        td.textContent = "-";
+        tr.appendChild(td);
+        cellEls.push(td);
+      }
+
+      const tdMargin = document.createElement("td");
+      tdMargin.className = "cell-margin num";
+      tdMargin.textContent = "-";
+      tr.appendChild(tdMargin);
+
+      matrixBody.appendChild(tr);
+      DOM_CACHE.matrixRows.push({
+        source: src,
+        trEl: tr,
+        cellEls,
+        marginEl: tdMargin
+      });
+    });
+
+    // D. 建立視角二「按新聞台看全台」固定 9 選區表格列
+    const stationTableBody = document.getElementById("stationTableBody");
+    CITIES.forEach(city => {
+      const tr = document.createElement("tr");
+      tr.dataset.openCity = city.id;
+
+      const tdCity = document.createElement("td");
+      tdCity.style.fontWeight = "800";
+      tdCity.style.color = "#ffffff";
+      tdCity.textContent = city.name;
+
+      const tdC1 = document.createElement("td");
+      tdC1.style.fontWeight = "800";
+
+      const tdV1 = document.createElement("td");
+      tdV1.className = "num";
+      tdV1.style.fontWeight = "800";
+
+      const tdC2 = document.createElement("td");
+      tdC2.style.color = "#cbd5e1";
+
+      const tdV2 = document.createElement("td");
+      tdV2.className = "num";
+      tdV2.style.color = "#cbd5e1";
+
+      const tdGap = document.createElement("td");
+      tdGap.className = "num";
+      tdGap.style.fontWeight = "800";
+      tdGap.style.color = "#4ade80";
+
+      const tdBar = document.createElement("td");
+      const miniBar = document.createElement("div");
+      miniBar.className = "mini-bar";
+      const bar1El = document.createElement("div");
+      bar1El.className = "bar-seg";
+      const bar2El = document.createElement("div");
+      bar2El.className = "bar-seg";
+      const barOthEl = document.createElement("div");
+      barOthEl.className = "bar-seg";
+      barOthEl.style.backgroundColor = "#334155";
+      miniBar.appendChild(bar1El);
+      miniBar.appendChild(bar2El);
+      miniBar.appendChild(barOthEl);
+      tdBar.appendChild(miniBar);
+
+      tr.appendChild(tdCity);
+      tr.appendChild(tdC1);
+      tr.appendChild(tdV1);
+      tr.appendChild(tdC2);
+      tr.appendChild(tdV2);
+      tr.appendChild(tdGap);
+      tr.appendChild(tdBar);
+      stationTableBody.appendChild(tr);
+
+      DOM_CACHE.stationRows[city.id] = {
+        c1El: tdC1,
+        v1El: tdV1,
+        c2El: tdC2,
+        v2El: tdV2,
+        gapEl: tdGap,
+        bar1El,
+        bar2El,
+        barOthEl
+      };
+    });
+
+    // E. 填入標準 JSON 格式範例
+    const sampleObj = {
+      updatedAt: "2026-11-28 18:55:00",
+      stations: {
+        "TVBS": {
+          "taipei": { "5": 386420, "3": 339150, "1": 4300, "2": 1900, "4": 1020, "6": 680 },
+          "chiayi": { "4": 13456, "3": 11841, "5": 72, "2": 41, "1": 12 }
+        },
+        "三立": {
+          "taipei": { "5": 384900, "3": 340210 },
+          "chiayi": { "4": 13510, "3": 11820 }
+        },
+        "中選會": {
+          "taipei": { "5": 362100, "3": 318900 },
+          "chiayi": { "4": 12980, "3": 11420 }
+        }
+      }
+    };
+    document.getElementById("jsonSchemaSample").textContent = JSON.stringify(sampleObj, null, 2);
+  }
+
+  /* ==================== 5. 局部 DOM 數據刷新函式 ==================== */
+  function renderOverview() {
+    const base = STATE.overviewBase;
+    CITIES.forEach(city => {
+      const refs = DOM_CACHE.overviewCards[city.id];
+      const { list, total } = getSortedCandidates(city.id, base);
+
+      refs.totalEl.textContent = `總票 ${fmtInt(total)}`;
+
+      const first = list[0];
+      const second = list[1];
+      if (total === 0) {
+        refs.marginEl.textContent = "等待開票";
+      } else if (second) {
+        const leadGap = first.votes - second.votes;
+        refs.marginEl.textContent = `${first.name} +${fmtInt(leadGap)}`;
+      } else {
+        refs.marginEl.textContent = `${first.name} 領先`;
+      }
+
+      // 更新比例條
+      list.forEach((cand, idx) => {
+        const seg = refs.segEls[idx];
+        seg.style.backgroundColor = cand.color;
+        seg.style.width = total > 0 ? `${cand.pct.toFixed(2)}%` : `${(100 / list.length).toFixed(2)}%`;
+      });
+
+      // 更新固定候選人列
+      list.forEach((cand, idx) => {
+        const r = refs.rowEls[idx];
+        r.stripeEl.style.backgroundColor = cand.color;
+        r.nameEl.textContent = `${cand.no}號 ${cand.name}`;
+        r.partyEl.textContent = `(${cand.party})`;
+        r.votesEl.textContent = fmtInt(cand.votes);
+        r.pctEl.textContent = `${cand.pct.toFixed(1)}%`;
+
+        if (total === 0) {
+          r.diffEl.textContent = "0 票";
+          r.diffEl.className = "cand-diff";
+        } else if (idx === 0 && second) {
+          r.diffEl.textContent = `領先 +${fmtInt(first.votes - second.votes)}`;
+          r.diffEl.className = "cand-diff lead";
+        } else {
+          r.diffEl.textContent = `-${fmtInt(first.votes - cand.votes)}`;
+          r.diffEl.className = "cand-diff";
+        }
+
+        // 切換「只看前 2 名 / 全部參選人」
+        if (STATE.top2Only && idx >= 2) {
+          r.row.classList.add("hidden-rank");
+        } else {
+          r.row.classList.remove("hidden-rank");
+        }
+      });
+    });
+  }
+
+  function renderCityDetail() {
+    const cityId = STATE.selectedCity;
+    if (cityId === "all") return;
+    const city = CITY_MAP[cityId];
+    const base = STATE.detailBase;
+    const baseLabel = base === "AVG" ? "各台平均" : base;
+
+    document.getElementById("detailCityTitle").textContent = `${city.name} 即時開票戰況`;
+
+    // 計算 7 家新聞台領先一致性
+    const leaderCount = {};
+    let activeStations = 0;
+    STATIONS.forEach(st => {
+      const res = getSortedCandidates(cityId, st);
+      if (res.total > 0) {
+        activeStations++;
+        const topName = res.list[0].name;
+        leaderCount[topName] = (leaderCount[topName] || 0) + 1;
+      }
+    });
+
+    const consensusEl = document.getElementById("detailConsensus");
+    if (activeStations === 0) {
+      consensusEl.textContent = "0/7 台尚無票數（等待開票中）";
+      consensusEl.className = "consensus-pill split";
+    } else {
+      let topLeader = "";
+      let maxCount = 0;
+      Object.keys(leaderCount).forEach(name => {
+        if (leaderCount[name] > maxCount) {
+          maxCount = leaderCount[name];
+          topLeader = name;
+        }
+      });
+      if (maxCount === STATIONS.length) {
+        consensusEl.textContent = `${maxCount}/${STATIONS.length} 台均顯示 ${topLeader} 領先`;
+        consensusEl.className = "consensus-pill";
+      } else {
+        consensusEl.textContent = `${maxCount}/${STATIONS.length} 台顯示 ${topLeader} 領先`;
+        consensusEl.className = "consensus-pill split";
+      }
+    }
+
+    // 取得基準排名前 2 名
+    const { list, total } = getSortedCandidates(cityId, base);
+    const r1 = list[0];
+    const r2 = list[1];
+
+    document.getElementById("r1Label").textContent = `目前第 1 名 (${baseLabel})`;
+    document.getElementById("r1Stripe").style.backgroundColor = r1.color;
+    document.getElementById("r1Name").textContent = `${r1.no}號 ${r1.name}（${r1.party}）`;
+    document.getElementById("r1Votes").textContent = fmtInt(r1.votes);
+    document.getElementById("r1Pct").textContent = `得票率 ${r1.pct.toFixed(1)}%`;
+
+    if (r2) {
+      document.getElementById("r2Label").textContent = `目前第 2 名 (${baseLabel})`;
+      document.getElementById("r2Stripe").style.backgroundColor = r2.color;
+      document.getElementById("r2Name").textContent = `${r2.no}號 ${r2.name}（${r2.party}）`;
+      document.getElementById("r2Votes").textContent = fmtInt(r2.votes);
+      document.getElementById("r2Pct").textContent = `得票率 ${r2.pct.toFixed(1)}%`;
+
+      const gapV = r1.votes - r2.votes;
+      const gapP = r1.pct - r2.pct;
+      document.getElementById("gapVotes").textContent = `+${fmtInt(gapV)} 票`;
+      document.getElementById("gapPct").textContent = `+${gapP.toFixed(1)}%`;
+    }
+
+    // 矩陣表欄位順序一律依「各台平均」由高至低排列
+    const avgSorted = getSortedCandidates(cityId, "AVG").list;
+    for (let col = 0; col < 6; col++) {
+      const th = document.getElementById(`mHead${col}`);
+      if (col < avgSorted.length) {
+        const c = avgSorted[col];
+        th.classList.remove("hidden");
+        th.textContent = `${c.no}號 ${c.name} (${c.party})`;
+        th.style.borderTop = `3px solid ${c.color}`;
+      } else {
+        th.classList.add("hidden");
+      }
+    }
+
+    // 更新矩陣表 8 列數值
+    DOM_CACHE.matrixRows.forEach(rowObj => {
+      const src = rowObj.source;
+      let maxVoteInRow = -1;
+      const rowVotes = avgSorted.map(c => {
+        let v = 0;
+        if (src === "AVG") {
+          v = c.votes;
+        } else {
+          v = STATE.votes[src][cityId][c.no] || 0;
+        }
+        if (v > maxVoteInRow) maxVoteInRow = v;
+        return v;
+      });
+
+      for (let col = 0; col < 6; col++) {
+        const td = rowObj.cellEls[col];
+        if (col < avgSorted.length) {
+          td.classList.remove("hidden");
+          const val = rowVotes[col];
+          td.textContent = fmtInt(val);
+          if (maxVoteInRow > 0 && val === maxVoteInRow) {
+            td.classList.add("cell-leader");
+          } else {
+            td.classList.remove("cell-leader");
+          }
+        } else {
+          td.classList.add("hidden");
+        }
+      }
+
+      // 該台第1 vs 第2差距
+      const sortedVals = [...rowVotes].sort((a, b) => b - a);
+      const diff = (sortedVals[0] || 0) - (sortedVals[1] || 0);
+      rowObj.marginEl.textContent = maxVoteInRow > 0 ? `+${fmtInt(diff)}` : "0";
+    });
+  }
+
+  function renderStationAll() {
+    const st = STATE.activeStation;
+    document.getElementById("stationHeadline").textContent = `${st} — 全台 9 大選區領先陣營統計`;
+
+    const counts = { DPP: 0, KMT: 0, TPP: 0, IND: 0 };
+    let activeCities = 0;
+
+    CITIES.forEach(city => {
+      const refs = DOM_CACHE.stationRows[city.id];
+      const { list, total } = getSortedCandidates(city.id, st);
+      const c1 = list[0];
+      const c2 = list[1];
+
+      if (total > 0) {
+        activeCities++;
+        counts[getPartyBucket(c1.party)]++;
+      }
+
+      refs.c1El.textContent = `${c1.no}號 ${c1.name}（${c1.party}）`;
+      refs.c1El.style.color = c1.color;
+      refs.v1El.textContent = `${fmtInt(c1.votes)} (${c1.pct.toFixed(1)}%)`;
+
+      if (c2) {
+        refs.c2El.textContent = `${c2.no}號 ${c2.name}（${c2.party}）`;
+        refs.v2El.textContent = `${fmtInt(c2.votes)} (${c2.pct.toFixed(1)}%)`;
+        const gap = c1.votes - c2.votes;
+        const gapPct = c1.pct - c2.pct;
+        refs.gapEl.textContent = `+${fmtInt(gap)} (${gapPct.toFixed(1)}%)`;
+      }
+
+      if (total > 0 && c2) {
+        const p1 = c1.pct;
+        const p2 = c2.pct;
+        const pOth = Math.max(0, 100 - p1 - p2);
+        refs.bar1El.style.backgroundColor = c1.color;
+        refs.bar1El.style.width = `${p1.toFixed(1)}%`;
+        refs.bar2El.style.backgroundColor = c2.color;
+        refs.bar2El.style.width = `${p2.toFixed(1)}%`;
+        refs.barOthEl.style.width = `${pOth.toFixed(1)}%`;
+      } else {
+        refs.bar1El.style.width = "0%";
+        refs.bar2El.style.width = "0%";
+        refs.barOthEl.style.width = "100%";
+      }
+    });
+
+    document.getElementById("statCountDPP").textContent = `${counts.DPP} 區`;
+    document.getElementById("statCountKMT").textContent = `${counts.KMT} 區`;
+    document.getElementById("statCountTPP").textContent = `${counts.TPP} 區`;
+    document.getElementById("statCountIND").textContent = `${counts.IND} 區`;
+
+    const denom = activeCities > 0 ? activeCities : 1;
+    document.getElementById("sBarDPP").style.width = activeCities > 0 ? `${(counts.DPP / denom) * 100}%` : "25%";
+    document.getElementById("sBarKMT").style.width = activeCities > 0 ? `${(counts.KMT / denom) * 100}%` : "25%";
+    document.getElementById("sBarTPP").style.width = activeCities > 0 ? `${(counts.TPP / denom) * 100}%` : "25%";
+    document.getElementById("sBarIND").style.width = activeCities > 0 ? `${(counts.IND / denom) * 100}%` : "25%";
+  }
+
+  function refreshActiveView() {
+    if (STATE.mainView === "city") {
+      if (STATE.selectedCity === "all") {
+        renderOverview();
+      } else {
+        renderCityDetail();
+      }
+    } else {
+      renderStationAll();
+    }
+  }
+
+  /* ==================== 6. 資料更新引擎（模擬器 / 5秒逾時外部 API / 手動 JSON） ==================== */
+  function stepSimulator(boostMultiplier) {
+    const mult = boostMultiplier || 1;
+    STATIONS.forEach(st => {
+      // 模擬新聞台不同步更新（每次約 75% 機率該台跳票，製造真實時間差）
+      if (!boostMultiplier && Math.random() < 0.25) return;
+
+      const pace = STATION_PACE[st] || 1.0;
+      CITIES.forEach(city => {
+        const batchBase = (city.baseScale * 0.008) * pace * mult;
+        city.candidates.forEach(cand => {
+          const swing = 0.75 + Math.random() * 0.55;
+          const inc = Math.max(0, Math.round(batchBase * cand.weight * swing));
+          STATE.votes[st][city.id][cand.no] = (STATE.votes[st][city.id][cand.no] || 0) + inc;
+        });
+      });
+    });
+
+    document.getElementById("lastUpdatedEl").textContent = nowTimeStr();
+    setStatus("ok", "模擬器運作中");
+    refreshActiveView();
+  }
+
+  // 安全合併外部 JSON 數據（支援 stations 巢狀結構，兼容選區 ID 或中文縣市名）
+  function applyJsonPayload(payload) {
+    if (!payload || typeof payload !== "object") {
+      throw new Error("JSON 根節點必須為物件");
+    }
+    const sourceRoot = payload.stations && typeof payload.stations === "object" ? payload.stations : payload;
+    let updatedCount = 0;
+
+    STATIONS.forEach(st => {
+      const stData = sourceRoot[st];
+      if (!stData || typeof stData !== "object") return;
+
+      Object.keys(stData).forEach(rawCityKey => {
+        const cityId = CITY_NAME_TO_ID[rawCityKey.trim()];
+        if (!cityId || !CITY_MAP[cityId]) return;
+
+        const candObj = stData[rawCityKey];
+        if (!candObj || typeof candObj !== "object") return;
+
+        Object.keys(candObj).forEach(rawNo => {
+          const no = Number(rawNo);
+          const val = Number(candObj[rawNo]);
+          if (Number.isFinite(no) && Number.isFinite(val) && val >= 0) {
+            if (STATE.votes[st][cityId].hasOwnProperty(no)) {
+              STATE.votes[st][cityId][no] = Math.round(val);
+              updatedCount++;
+            }
+          }
+        });
+      });
+    });
+
+    if (updatedCount === 0) {
+      throw new Error("找不到符合的選區或候選人號次欄位");
+    }
+    return updatedCount;
+  }
+
+  // 串接外部 API：強制 AbortController 5 秒逾時保護，失敗保留舊數據不當機
+  async function fetchExternalApi() {
+    if (!STATE.apiUrl || STATE.isFetching) return;
+    STATE.isFetching = true;
+
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 5000);
+
+    try {
+      const resp = await fetch(STATE.apiUrl, {
+        method: "GET",
+        signal: controller.signal,
+        cache: "no-store",
+        headers: { "Accept": "application/json" }
+      });
+      if (!resp.ok) {
+        throw new Error(`HTTP ${resp.status}`);
+      }
+      const data = await resp.json();
+      applyJsonPayload(data);
+
+      document.getElementById("lastUpdatedEl").textContent = nowTimeStr();
+      setStatus("ok", "API 同步正常");
+      document.getElementById("apiFeedback").textContent = `最近抓取成功 (${nowTimeStr()})`;
+      document.getElementById("apiFeedback").className = "feedback-msg";
+      refreshActiveView();
+    } catch (err) {
+      const reason = err.name === "AbortError" ? "請求逾時 (>5秒)" : (err.message || "連線失敗");
+      setStatus("error", `API 異常 (${reason})・保留舊數據`);
+      document.getElementById("apiFeedback").textContent = `抓取失敗：${reason}，已保留舊數據不中斷。`;
+      document.getElementById("apiFeedback").className = "feedback-msg err";
+    } finally {
+      clearTimeout(timeoutId);
+      STATE.isFetching = false;
+    }
+  }
+
+  function triggerDataUpdate() {
+    if (STATE.mode === "simulator") {
+      stepSimulator(1);
+    } else if (STATE.mode === "api") {
+      fetchExternalApi();
+    } else {
+      // 手動模式不自動覆蓋使用者貼上的數據
+      document.getElementById("lastUpdatedEl").textContent = nowTimeStr();
+      setStatus("ok", "手動 JSON 模式");
+    }
+  }
+
+  /* ==================== 7. 全域唯一 1000ms 主心跳計時器（防當機核心） ==================== */
+  function masterHeartbeat() {
+    if (STATE.isPaused) return;
+
+    STATE.countdownSec -= 1;
+    if (STATE.countdownSec <= 0) {
+      STATE.countdownSec = STATE.intervalSec;
+      document.getElementById("countdownEl").textContent = `${STATE.countdownSec}s`;
+      triggerDataUpdate();
+    } else {
+      document.getElementById("countdownEl").textContent = `${STATE.countdownSec}s`;
+    }
+  }
+
+  /* ==================== 8. UI 互動事件綁定 ==================== */
+  function switchMainView(view) {
+    STATE.mainView = view;
+    const isCity = view === "city";
+
+    document.getElementById("tabViewCity").classList.toggle("active", isCity);
+    document.getElementById("tabViewStation").classList.toggle("active", !isCity);
+
+    document.getElementById("citySubNav").classList.toggle("hidden", !isCity);
+    document.getElementById("stationSubNav").classList.toggle("hidden", isCity);
+
+    document.getElementById("viewStationAll").classList.toggle("hidden", isCity);
+    if (isCity) {
+      document.getElementById("viewCityOverview").classList.toggle("hidden", STATE.selectedCity !== "all");
+      document.getElementById("viewCityDetail").classList.toggle("hidden", STATE.selectedCity === "all");
+    } else {
+      document.getElementById("viewCityOverview").classList.add("hidden");
+      document.getElementById("viewCityDetail").classList.add("hidden");
+    }
+    refreshActiveView();
+  }
+
+  function selectCity(cityId) {
+    STATE.selectedCity = cityId;
+    document.querySelectorAll("#citySubNav .chip-btn").forEach(btn => {
+      btn.classList.toggle("active", btn.dataset.city === cityId);
+    });
+    if (STATE.mainView !== "city") {
+      switchMainView("city");
+      return;
+    }
+    document.getElementById("viewCityOverview").classList.toggle("hidden", cityId !== "all");
+    document.getElementById("viewCityDetail").classList.toggle("hidden", cityId === "all");
+    refreshActiveView();
+  }
+
+  function bindEvents() {
+    // 頻率切換 (3s / 5s / 10s / 30s)
+    document.getElementById("freqGroup").addEventListener("click", e => {
+      const btn = e.target.closest("button[data-sec]");
+      if (!btn) return;
+      STATE.intervalSec = Number(btn.dataset.sec);
+      STATE.countdownSec = STATE.intervalSec;
+      document.getElementById("countdownEl").textContent = `${STATE.countdownSec}s`;
+      document.querySelectorAll("#freqGroup .btn").forEach(b => b.classList.toggle("active", b === btn));
+    });
+
+    // 暫停 / 繼續
+    document.getElementById("btnPause").addEventListener("click", e => {
+      STATE.isPaused = !STATE.isPaused;
+      const btn = e.currentTarget;
+      btn.textContent = STATE.isPaused ? "繼續" : "暫停";
+      btn.classList.toggle("paused", STATE.isPaused);
+      if (STATE.isPaused) {
+        setStatus("paused", "已暫停更新");
+      } else {
+        setStatus("ok", STATE.mode === "simulator" ? "模擬器運作中" : STATE.mode === "api" ? "API 監控中" : "手動 JSON 模式");
+      }
+    });
+
+    // 主視角切換
+    document.getElementById("tabViewCity").addEventListener("click", () => switchMainView("city"));
+    document.getElementById("tabViewStation").addEventListener("click", () => switchMainView("station"));
+
+    // 選區子導覽列
+    document.getElementById("citySubNav").addEventListener("click", e => {
+      const btn = e.target.closest("button[data-city]");
+      if (btn) selectCity(btn.dataset.city);
+    });
+
+    // 總覽頁：只看前 2 名 / 全部參選人
+    document.getElementById("btnTop2").addEventListener("click", () => {
+      STATE.top2Only = true;
+      document.getElementById("btnTop2").classList.add("active");
+      document.getElementById("btnAllCand").classList.remove("active");
+      renderOverview();
+    });
+    document.getElementById("btnAllCand").addEventListener("click", () => {
+      STATE.top2Only = false;
+      document.getElementById("btnAllCand").classList.add("active");
+      document.getElementById("btnTop2").classList.remove("active");
+      renderOverview();
+    });
+
+    // 總覽頁：基準新聞台
+    document.getElementById("baseStationGroup").addEventListener("click", e => {
+      const btn = e.target.closest("button[data-base]");
+      if (!btn) return;
+      STATE.overviewBase = btn.dataset.base;
+      document.querySelectorAll("#baseStationGroup .chip-btn").forEach(b => b.classList.toggle("station-active", b === btn));
+      renderOverview();
+    });
+
+    // 點擊總覽縣市卡片進入單一縣市詳情
+    document.getElementById("overviewGrid").addEventListener("click", e => {
+      const card = e.target.closest("[data-open-city]");
+      if (card) selectCity(card.dataset.openCity);
+    });
+
+    // 單一縣市返回總覽 & 基準切換
+    document.getElementById("btnBackOverview").addEventListener("click", () => selectCity("all"));
+    document.getElementById("detailBaseGroup").addEventListener("click", e => {
+      const btn = e.target.closest("button[data-detail-base]");
+      if (!btn) return;
+      STATE.detailBase = btn.dataset.detailBase;
+      document.querySelectorAll("#detailBaseGroup .chip-btn").forEach(b => b.classList.toggle("station-active", b === btn));
+      renderCityDetail();
+    });
+
+    // 視角二：切換新聞台 & 點擊縣市列跳轉詳情
+    document.getElementById("stationSubNav").addEventListener("click", e => {
+      const btn = e.target.closest("button[data-station]");
+      if (!btn) return;
+      STATE.activeStation = btn.dataset.station;
+      document.querySelectorAll("#stationSubNav .chip-btn").forEach(b => b.classList.toggle("active", b === btn));
+      renderStationAll();
+    });
+
+    document.getElementById("stationTableBody").addEventListener("click", e => {
+      const tr = e.target.closest("tr[data-open-city]");
+      if (tr) selectCity(tr.dataset.openCity);
+    });
+
+    // Modal 開關與模式切換
+    const modal = document.getElementById("sourceModal");
+    document.getElementById("btnOpenSource").addEventListener("click", () => modal.classList.remove("hidden"));
+    document.getElementById("btnCloseModal").addEventListener("click", () => modal.classList.add("hidden"));
+    modal.addEventListener("click", e => {
+      if (e.target === modal) modal.classList.add("hidden");
+    });
+
+    document.querySelectorAll(".mode-tab").forEach(tab => {
+      tab.addEventListener("click", () => {
+        const m = tab.dataset.mode;
+        document.querySelectorAll(".mode-tab").forEach(t => t.classList.toggle("active", t === tab));
+        document.getElementById("paneSimulator").classList.toggle("hidden", m !== "simulator");
+        document.getElementById("paneApi").classList.toggle("hidden", m !== "api");
+        document.getElementById("paneManual").classList.toggle("hidden", m !== "manual");
+      });
+    });
+
+    // 模式 1：模擬器控制
+    document.getElementById("btnUseSimulator").addEventListener("click", () => {
+      STATE.mode = "simulator";
+      setStatus(STATE.isPaused ? "paused" : "ok", STATE.isPaused ? "已暫停更新" : "模擬器運作中");
+      document.getElementById("simFeedback").textContent = "已切換為內建開票模擬器模式。";
+      document.getElementById("simFeedback").className = "feedback-msg";
+    });
+
+    document.getElementById("btnResetZero").addEventListener("click", () => {
+      STATE.mode = "simulator";
+      initVotesStore(true);
+      document.getElementById("lastUpdatedEl").textContent = nowTimeStr();
+      setStatus(STATE.isPaused ? "paused" : "ok", STATE.isPaused ? "已暫停更新" : "模擬器運作中（已歸零）");
+      document.getElementById("simFeedback").textContent = "所有選區與新聞台票數已歸零，重新開始開票。";
+      document.getElementById("simFeedback").className = "feedback-msg";
+      refreshActiveView();
+    });
+
+    document.getElementById("btnBoostVotes").addEventListener("click", () => {
+      STATE.mode = "simulator";
+      stepSimulator(12);
+      document.getElementById("simFeedback").textContent = "已快轉推進一輪開票進度。";
+      document.getElementById("simFeedback").className = "feedback-msg";
+    });
+
+    // 模式 2：自訂後端 JSON API
+    document.getElementById("btnSaveApi").addEventListener("click", () => {
+      const url = document.getElementById("apiUrlInput").value.trim();
+      const fb = document.getElementById("apiFeedback");
+      if (!url) {
+        fb.textContent = "請先輸入有效的 API 網址。";
+        fb.className = "feedback-msg err";
+        return;
+      }
+      STATE.apiUrl = url;
+      STATE.mode = "api";
+      STATE.countdownSec = STATE.intervalSec;
+      fb.textContent = "已儲存 API 網址，正在進行首次抓取...";
+      fb.className = "feedback-msg";
+      fetchExternalApi();
+    });
+
+    document.getElementById("btnCopySchema").addEventListener("click", async () => {
+      const text = document.getElementById("jsonSchemaSample").textContent;
+      const fb = document.getElementById("apiFeedback");
+      try {
+        await navigator.clipboard.writeText(text);
+        fb.textContent = "標準 JSON 格式範例已複製到剪貼簿！";
+        fb.className = "feedback-msg";
+      } catch (_) {
+        fb.textContent = "瀏覽器限制剪貼簿存取，請直接框選下方範例複製。";
+        fb.className = "feedback-msg err";
+      }
+    });
+
+    // 模式 3：手動貼上 JSON
+    document.getElementById("btnExportCurrentJson").addEventListener("click", () => {
+      const exportObj = {
+        updatedAt: nowTimeStr(),
+        stations: STATE.votes
+      };
+      document.getElementById("manualJsonInput").value = JSON.stringify(exportObj, null, 2);
+      const fb = document.getElementById("manualFeedback");
+      fb.textContent = "已載入目前畫面數據，可直接編輯數字後點擊「立即套用渲染」。";
+      fb.className = "feedback-msg";
+    });
+
+    document.getElementById("btnApplyManualJson").addEventListener("click", () => {
+      const raw = document.getElementById("manualJsonInput").value.trim();
+      const fb = document.getElementById("manualFeedback");
+      if (!raw) {
+        fb.textContent = "請貼上 JSON 內容。";
+        fb.className = "feedback-msg err";
+        return;
+      }
+      try {
+        const parsed = JSON.parse(raw);
+        const count = applyJsonPayload(parsed);
+        STATE.mode = "manual";
+        document.getElementById("lastUpdatedEl").textContent = nowTimeStr();
+        setStatus("ok", "手動 JSON 模式");
+        refreshActiveView();
+        fb.textContent = `套用成功！已更新 ${count} 筆候選人得票數據。`;
+        fb.className = "feedback-msg";
+      } catch (err) {
+        fb.textContent = `JSON 解析失敗：${err.message}`;
+        fb.className = "feedback-msg err";
+      }
+    });
+  }
+
+  /* ==================== 9. 系統啟動入口 ==================== */
+  initVotesStore(false);
+  buildStaticDOM();
+  bindEvents();
+
+  document.getElementById("lastUpdatedEl").textContent = nowTimeStr();
+  document.getElementById("countdownEl").textContent = `${STATE.countdownSec}s`;
+  refreshActiveView();
+
+  // 全域唯一 1000ms 主心跳
+  window.setInterval(masterHeartbeat, 1000);
+})();
+</script>
+</body>
+</html>
